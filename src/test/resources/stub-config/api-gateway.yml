@@ -11,15 +11,30 @@ spring:
             - id: customer-service
               uri: lb://customer-service
               predicates:
-                - Path=/customers/**
+                - Path=/api/v1/customers/**
             - id: account-service
               uri: lb://account-service
               predicates:
-                - Path=/accounts/**
+                - Path=/api/v1/accounts/**
             - id: credit-service
               uri: lb://credit-service
               predicates:
-                - Path=/credits/**
+                - Path=/api/v1/credits/**
+            - id: product-service
+              uri: lb://product-service
+              predicates:
+                - Path=/api/v1/products/**
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/v1/auth/**
+
+# The keys come from the stub auth-service of the tests, found by name like the routes.
+gateway:
+  security:
+    jwk-set-uri: http://auth-service/api/v1/auth/jwks
+    issuer: banking-auth
+    key-timeout: 2s
 
 # Eureka plays no part in the tests: the load balancer finds the stub services through the
 # simple discovery client, whose instances the test adds.

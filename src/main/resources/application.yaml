@@ -2,8 +2,13 @@ spring:
   application:
     name: api-gateway
 
-  # Port, routes and timeouts come from the Config Server: banking-config/api-gateway.yml and
-  # api-gateway-<profile>.yml; where Eureka is, from banking-config/application.yml. The
-  # gateway has no secrets, so unlike the services it does not read Vault.
+  # Port, routes, timeouts and the token rules (gateway.security.*) come from the Config
+  # Server: banking-config/api-gateway.yml and api-gateway-<profile>.yml; where Eureka is, from
+  # banking-config/application.yml. The gateway has no secrets, so unlike the services it does
+  # not read Vault: it checks tokens with the public keys auth-service publishes.
   config:
     import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+  reactor:
+    # The correlation id of a request reaches the logs of every thread that serves it.
+    context-propagation: auto
