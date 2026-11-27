@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      # Kubernetes would add one variable per Service of the namespace (API_GATEWAY_PORT=tcp://...);
+      # the services are found by name, so those variables are left out.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      # Starts the service only when what it reads at startup is there: the Config Server.
+      initContainers:
+        - name: wait-for-dependencies
+          image: api-gateway:0.0.1-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until curl -fs http://config-server:8888/application/default > /dev/null; do sleep 3; done"]
+      containers:
+        - name: api-gateway
+          # Built with: ./mvnw clean verify && docker build -t api-gateway:0.0.1-SNAPSHOT .
+          image: api-gateway:0.0.1-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "dev"
+            - name: CONFIG_SERVER_URL
+              value: "http://config-server:8888"
+            - name: EUREKA_URL
+              value: "http://discovery-server:8761/eureka/"
+            - name: EUREKA_INSTANCE_HOSTNAME
+              value: "api-gateway"
+          # The service is up when it listens: a slow start gets five minutes before the pod is
+          # restarted, and traffic only arrives while the port answers.
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 300Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
